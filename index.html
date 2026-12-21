@@ -34,6 +34,11 @@ audio{width:100%;max-width:520px;height:40px}
 #conf{height:8px;background:#ffffff22;border-radius:4px;margin-top:16px;max-width:360px;overflow:hidden}
 #conf i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 #diag{width:100%;max-width:340px;justify-self:center}
+.seg{display:inline-flex;border:2px solid #f6ece6;border-radius:22px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+#keyl{font-size:17px;color:#d8c3b9;margin-bottom:6px}
+#keyl b{color:#f6ece6;font-size:22px;margin-inline:4px}
+#tune{font-size:15px}
 #alts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:15px;color:#d8c3b9}
 #alts b{color:#f6ece6}
 main{padding:24px 16px 40px}
@@ -61,11 +66,12 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 <body>
 <header><div class="wrap">
   <h1>Chord listener</h1>
-  <p>Play guitar near the mic, load a song, or hit Demo. It picks out the 12 notes with an FFT, matches them against chord shapes, and shows you how to finger the chord.</p>
+  <p>Play guitar near the mic, load a song, or hit Demo (switch to Song mode for recordings). It picks out the 12 notes with an FFT, matches them against chord shapes, and shows you how to finger the chord.</p>
   <div class="bar">
     <button id="mic" type="button">● Listen</button>
     <label class="file" id="fileL">♪ Open song<input id="file" type="file" accept="audio/*"></label>
     <button id="demo" type="button">▶ Demo</button>
+    <span class="seg" role="group" aria-label="What are you listening to?"><button id="modeGuitar" type="button" class="on" aria-pressed="true">Guitar</button><button id="modeSong" type="button" aria-pressed="false">Song</button></span>
     <audio id="player" controls hidden></audio>
     <p id="msg" role="status"></p>
   </div>
@@ -73,6 +79,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 
 <section class="stage"><div class="wrap">
   <div>
+    <div id="keyl">Key <b id="key">—</b> <span id="tune"></span></div>
     <div id="name">—</div>
     <div id="sub">Waiting for sound</div>
     <div id="tones"></div>
@@ -104,8 +111,10 @@ input[type=range]{width:180px;accent-color:var(--acc)}
       <li><b>Peaks to pitch classes</b>Each spectral peak between 70 Hz and 1.8 kHz is mapped to its note and folded into one octave, giving the 12-bar chroma above.</li>
       <li><b>Template matching</b>The chroma is compared with 108 chord templates (12 roots × 9 types), including each note's overtones. A strong bass note favours that root.</li>
       <li><b>Smoothing</b>A new chord has to win for about a quarter of a second before the display changes, so passing notes don't make it flicker.</li>
+      <li><b>Key and tuning</b>The notes of the last 10–25 seconds are matched against major and minor key profiles. Chords that belong to the key get a small head start. The page also measures how sharp or flat the recording is and shifts its note grid to match.</li>
+      <li><b>Song mode</b>Uses a median over recent frames to strip out drum hits, listens over a longer window, waits longer before switching, and leans harder on the key.</li>
     </ol>
-    <p class="note">Limits: full mixes with loud vocals, drums or bass lines are harder than solo guitar. Inversions and extended chords (9ths, 13ths) are reported as the closest simpler chord.</p>
+    <p class="note">Use Guitar mode for playing yourself and Song mode for recordings. Limits: full mixes with loud vocals, drums or bass lines are harder than solo guitar. Inversions and extended chords (9ths, 13ths) are reported as the closest simpler chord.</p>
   </section>
 </div></main>
 
@@ -208,7 +217,7 @@ function stopAll(){
   const p=$('player');p.pause();
   ['mic','demo','fileL'].forEach(i=>$(i).classList.remove('on'));
   $('mic').textContent='● Listen';$('demo').textContent='▶ Demo';
-  mode='';
+  mode='';resetAnalysis();
 }
 $('mic').onclick=async()=>{
   if(mode==='mic'){stopAll();return}
@@ -235,7 +244,7 @@ $('player').onplay=()=>{ensureCtx();if(mediaSrc){try{mediaSrc.connect(an)}catch(
 
 // Demo: plucked-string synth playing real guitar voicings
 let demoOut;
-const PROG=[[7,''],[2,''],[4,'m'],[0,''],[9,'m'],[5,''],[0,''],[7,'7'],[2,'sus4'],[2,''],[9,'7'],[11,'m']];
+const PROG=[[0,''],[7,''],[9,'m'],[5,''],[0,''],[2,'m'],[7,'7'],[0,''],[4,'m'],[5,''],[7,'sus4'],[7,'']];
 function strum(r,s,t){
   const f=voicing(r,s).f;
   f.forEach((x,i)=>{if(x<0)return;
@@ -259,57 +268,119 @@ $('demo').onclick=()=>{
     demoNodes=demoNodes.slice(-60);k++;demoTimer=setTimeout(step,2000)};
   step();
 };
-$('clear').onclick=()=>{hist=[];drawHist()};
+$('clear').onclick=()=>{hist=[];drawHist();resetAnalysis()};
+function setMode(song){
+  songMode=song;hbuf=null;
+  $('modeSong').classList.toggle('on',song);$('modeGuitar').classList.toggle('on',!song);
+  $('modeSong').setAttribute('aria-pressed',song);$('modeGuitar').setAttribute('aria-pressed',!song);
+  if(an)an.smoothingTimeConstant=.5;
+  try{localStorage.setItem('chordMode',song?'song':'guitar')}catch(e){}
+}
+$('modeGuitar').onclick=()=>setMode(false);
+$('modeSong').onclick=()=>setMode(true);
 
 // ---- Analysis ----
 let freq,td,S=new Float32Array(12),B=new Float32Array(12),cur=null,cand=null,candN=0,hist=[],quiet=0;
+let tally={},songMode=false,hbuf=null,hpos=0,hcount=0,spec=null;
+let tune=0,tC=0,tS=0,K=new Float32Array(12),Kw=0,key=null;
+const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+const SCALE={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10,11]};
+const ROMAN=['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
+function resetAnalysis(){tally={};S.fill(0);B.fill(0);K.fill(0);Kw=0;key=null;tune=0;tC=0;tS=0;hbuf=null;cur=null;cand=null;show(null);showKey()}
 function chroma(){
   an.getFloatFrequencyData(freq);
-  const sr=ctx.sampleRate,bw=sr/FFT,lo=Math.floor(70/bw),hi=Math.ceil(1800/bw);
-  // prefix sums of dB for local mean (spectral whitening)
-  const n=hi+60,ps=new Float64Array(n+1);
-  for(let i=0;i<n;i++)ps[i+1]=ps[i]+Math.max(freq[i],-120);
-  const c=new Float32Array(12),b=new Float32Array(12);
-  for(let i=lo;i<hi;i++){
-    const d=freq[i];
-    if(d<-95||d<freq[i-1]||d<freq[i+1])continue;
-    const W=Math.max(4,Math.round(i*.08)),a=Math.max(0,i-W),z=Math.min(n,i+W+1);
-    const local=(ps[z]-ps[a])/(z-a),ex=d-local;
-    if(ex<6)continue;
-    // parabolic interpolation for a finer frequency
-    const p=.5*(freq[i-1]-freq[i+1])/(freq[i-1]-2*d+freq[i+1]);
-    const f=(i+(isFinite(p)?p:0))*bw,m=69+12*Math.log2(f/440),rm=Math.round(m),dev=m-rm;
-    const w=ex*Math.cos(dev*Math.PI)**2/(1+f/900);
-    const k=((rm%12)+12)%12;c[k]+=w;if(f<260)b[k]+=w;
+  const sr=ctx.sampleRate,bw=sr/FFT,lo=Math.floor(70/bw),hi=Math.ceil(1800/bw),n=hi+60;
+  let F=freq;
+  if(songMode){ // harmonic/percussive split: per-bin median over recent frames removes drum hits
+    const H=5;
+    if(!hbuf||hbuf[0].length!==n){hbuf=Array.from({length:H},()=>new Float32Array(n));hpos=0;hcount=0;spec=new Float32Array(n)}
+    hbuf[hpos].set(freq.subarray(0,n));hpos=(hpos+1)%H;hcount=Math.min(H,hcount+1);
+    const tmp=new Float32Array(hcount);
+    for(let i=0;i<n;i++){for(let j=0;j<hcount;j++)tmp[j]=hbuf[j][i];tmp.sort();spec[i]=tmp[hcount>>1]}
+    F=spec;
   }
-  return[c,b];
+  const ps=new Float64Array(n+1);
+  for(let i=0;i<n;i++)ps[i+1]=ps[i]+Math.max(F[i],-120);
+  const c=new Float32Array(12),b=new Float32Array(12),tilt=songMode?600:900;
+  let sc=0,ss=0;
+  for(let i=lo;i<hi;i++){
+    const d=F[i];
+    if(d<-95||d<F[i-1]||d<F[i+1])continue;
+    const W=Math.max(4,Math.round(i*.08)),a=Math.max(0,i-W),z=Math.min(n,i+W+1);
+    const ex=d-(ps[z]-ps[a])/(z-a);
+    if(ex<6)continue;
+    const p=.5*(F[i-1]-F[i+1])/(F[i-1]-2*d+F[i+1]);
+    const f=(i+(isFinite(p)?p:0))*bw,m0=69+12*Math.log2(f/440);
+    // tuning: circular mean of each peak's offset from the A440 grid
+    const d0=m0-Math.round(m0);sc+=ex*Math.cos(2*Math.PI*d0);ss+=ex*Math.sin(2*Math.PI*d0);
+    const m=m0-tune,rm=Math.round(m),dev=m-rm;
+    const w=ex*Math.cos(dev*Math.PI)**2/(1+f/tilt);
+    const k=((rm%12)+12)%12;c[k]+=w;if(f<300)b[k]+=w;
+  }
+  return[c,b,sc,ss];
 }
 function rms(){an.getFloatTimeDomainData(td);let s=0;for(const x of td)s+=x*x;return Math.sqrt(s/td.length)}
 function norm(v){let m=0;for(const x of v)m+=x*x;m=Math.sqrt(m);return m>0?v.map(x=>x/m):v}
+function corr(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;let x=0,y=0,z=0;for(let i=0;i<n;i++){const p=a[i]-ma,q=b[i]-mb;x+=p*q;y+=p*p;z+=q*q}return x/Math.sqrt(y*z||1)}
+function detectKey(){
+  const r=[];
+  for(let t=0;t<12;t++)for(const mi of [0,1]){const P=mi?KMIN:KMAJ,rot=P.map((_,k)=>P[(k-t+12)%12]);r.push({t,mi,c:corr(K,rot)})}
+  r.sort((a,b)=>b.c-a.c);
+  // relative major/minor share the same notes: settle it by which tonic chord we've heard more
+  const [x,y]=r,rel=k=>k.mi?(k.t+3)%12:(k.t+9)%12;
+  if(y&&x.mi!==y.mi&&rel(x)===y.t&&x.c-y.c<.1){const tc=k=>tally[PC[k.t]+(k.mi?'m':'')]||0;if(tc(y)>tc(x)*1.3){r[0]=y;r[1]=x}}
+  key=Kw>.12&&r[0].c>.5?{t:r[0].t,mi:r[0].mi,c:r[0].c,m:r[0].c-r[1].c}:null;
+}
+function inKey(t){if(!key)return false;const sc=SCALE[key.mi?'min':'maj'];return t.q.iv.every(i=>sc.includes((t.r+i-key.t+24)%12))}
 function score(c,b){
-  const ext=$('sevenths').checked,bn=norm(b),out=[];
+  const ext=$('sevenths').checked,bn=norm(b),out=[],bonus=key?(songMode?.08:.025)*Math.min(1,key.c/.8):0;
   for(const t of T){if(t.q.x&&!ext)continue;
     let d=0;for(let k=0;k<12;k++)d+=c[k]*t.v[k];
-    d=d*t.q.p+.08*bn[t.r];
+    d=d*t.q.p+(songMode?.1:.08)*bn[t.r];
+    if(bonus&&inKey(t))d+=bonus;
     out.push({t,d});
   }
   return out.sort((a,b)=>b.d-a.d);
 }
+let frames=0;
 function tick(){
   const level=rms(),thr=1e-4*10**((100-$('sens').value)/33);
-  let [c,b]=chroma();
+  let [c,b,sc,ss]=chroma();
+  const sa=songMode?.3:.35,need=songMode?5:4,floor=songMode?.5:.62;
   if(level<thr){quiet++;S=S.map(x=>x*.85);B=B.map(x=>x*.85)}
-  else{quiet=0;c=norm(c);b=norm(b);for(let k=0;k<12;k++){S[k]=.65*S[k]+.35*c[k];B[k]=.8*B[k]+.2*b[k]}}
+  else{quiet=0;
+    tC=tC*.995+sc;tS=tS*.995+ss;tune=Math.atan2(tS,tC)/(2*Math.PI);
+    if(songMode)c=c.map(Math.sqrt); // compress: one loud melody note shouldn't outweigh the chord
+    c=norm(c);b=norm(b);
+    for(let k=0;k<12;k++){S[k]=(1-sa)*S[k]+sa*c[k];B[k]=.8*B[k]+.2*b[k]}
+    // each note's 3rd harmonic lands a fifth up and would drag the key sharp: remove that share first
+    const kc=c.map((x,k)=>Math.max(0,x-.3*c[(k+5)%12]));
+    const ka=1/(22*(songMode?25:12));for(let k=0;k<12;k++)K[k]=(1-ka)*K[k]+ka*kc[k];Kw=1-(1-Kw)*(1-ka);
+    if(++frames%11===0){detectKey();showKey()}
+  }
   const mx=Math.max(...S,1e-9);
-  const sc=score(norm(S),B),best=sc[0];
+  const scs=score(norm(S),B),best=scs[0];
   const iv=cur?cur.q.iv.map(i=>(i+cur.r)%12):[];
   bars.forEach((el,k)=>{el.firstChild.style.height=(S[k]/mx*100*(mx>.05?1:mx*20))+'%';el.classList.toggle('in',iv.includes(k))});
   if(quiet>12){if(cur!==null||cand){cur=null;cand=null;show(null)}return}
   if(quiet)return;
-  if(best.d<.62)return;
-  if(cur&&best.t.name===cur.name){candN=0;showConf(best,sc);return}
+  if(best.d<floor)return;
+  if(cur){const nm=PC[cur.r]+(/^m(?!aj)/.test(cur.q.s)?'m':'');tally[nm]=(tally[nm]||0)+1}
+  if(cur&&best.t.name===cur.name){candN=0;showConf(best,scs);return}
   if(cand&&cand.name===best.t.name)candN++;else{cand=best.t;candN=1}
-  if(candN>=4){cur=best.t;candN=0;show(cur,best,sc);hist.push(cur.name);if(hist.length>40)hist.shift();drawHist()}
+  if(candN>=need){cur=best.t;candN=0;show(cur,best,scs);hist.push(cur.name);if(hist.length>40)hist.shift();drawHist()}
+}
+function showKey(){
+  $('key').textContent=key?PC[key.t]+(key.mi?' minor':' major'):(Kw>0?'listening…':'—');
+  const ct=Math.round(tune*100);
+  $('tune').textContent=Kw>.05&&Math.abs(ct)>=5?`· tuned ${ct>0?'+':'−'}${Math.abs(ct)} cents`:'';
+  if(cur)$('sub').textContent=subText(cur);
+}
+function subText(t){
+  let s=PC[t.r]+' '+t.q.full;
+  if(key){let r=ROMAN[(t.r-key.t+12)%12];if(/^m(?!aj)|dim/.test(t.q.s))r=r.toLowerCase();if(t.q.s==='dim')r+='°';if(t.q.s==='7')r+='7';
+    s+=` · ${r} in ${PC[key.t]} ${key.mi?'minor':'major'}`}
+  return s;
 }
 function showConf(best,sc){
   $('conf').firstChild.style.width=Math.min(100,Math.max(0,(best.d-.55)/.4*100))+'%';
@@ -318,7 +389,7 @@ function showConf(best,sc){
 function show(t,best,sc){
   if(!t){$('name').textContent='—';$('sub').textContent=mode?'Listening…':'Waiting for sound';$('tones').innerHTML='';$('alts').innerHTML='';$('conf').firstChild.style.width=0;drawDiagram(null);return}
   $('name').innerHTML=PC[t.r]+(t.q.s?`<small>${t.q.s}</small>`:'');
-  $('sub').textContent=PC[t.r]+' '+t.q.full;
+  $('sub').textContent=subText(t);
   $('tones').innerHTML=t.q.iv.map(i=>`<span>${PC[(t.r+i)%12]}</span>`).join('');
   showConf(best,sc);drawDiagram(t.r,t.q.s);
 }
@@ -327,6 +398,7 @@ function drawHist(){
 }
 let last=0;
 function loop(t){requestAnimationFrame(loop);if(t-last<45)return;last=t;tick()}
+try{if(localStorage.getItem('chordMode')==='song')setMode(true)}catch(e){}
 window.__chordTest={T,voicing,PC,OPENMIDI,Q};
 }
 </script>
