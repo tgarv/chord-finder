@@ -97,6 +97,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
       <label for="sens">Sensitivity</label>
       <input id="sens" type="range" min="0" max="100" value="55">
       <label><input id="sevenths" type="checkbox" checked> Detect 7ths, sus, dim</label>
+      <label><input id="extended" type="checkbox" checked> Extended chords: 6ths, 9ths, 13ths, power chords (Guitar mode)</label>
     </div>
   </section>
   <section>
@@ -109,12 +110,12 @@ input[type=range]{width:180px;accent-color:var(--acc)}
     <ol>
       <li><b>FFT</b>A 16384-point FFT gives about 3 Hz per bin, enough to tell apart the notes of a low E string, which are only about 5 Hz apart.</li>
       <li><b>Peaks to pitch classes</b>Each spectral peak between 70 Hz and 1.8 kHz is mapped to its note and folded into one octave, giving the 12-bar chroma above.</li>
-      <li><b>Template matching</b>The chroma is compared with 108 chord templates (12 roots × 9 types), including each note's overtones. A strong bass note favours that root.</li>
+      <li><b>Template matching</b>The chroma is compared with a template for every chord: 12 roots × 9 types in Song mode, or × 22 types in Guitar mode with extended chords on. Templates include each note's overtones. A strong bass note favours that root.</li>
       <li><b>Smoothing</b>A new chord has to win for about a quarter of a second before the display changes, so passing notes don't make it flicker.</li>
       <li><b>Key and tuning</b>The notes of the last 10–25 seconds are matched against major and minor key profiles. Chords that belong to the key get a small head start. The page also measures how sharp or flat the recording is and shifts its note grid to match.</li>
       <li><b>Song mode</b>Uses a median over recent frames to strip out drum hits, listens over a longer window, waits longer before switching, and leans harder on the key.</li>
     </ol>
-    <p class="note">Use Guitar mode for playing yourself and Song mode for recordings. Limits: full mixes with loud vocals, drums or bass lines are harder than solo guitar. Inversions and extended chords (9ths, 13ths) are reported as the closest simpler chord.</p>
+    <p class="note">Use Guitar mode for playing yourself and Song mode for recordings. Limits: full mixes with loud vocals, drums or bass lines are harder than solo guitar. Inversions are shown as the plain chord. When an extended chord's extra note is quiet (6ths and 9ths especially), you'll see the simpler chord instead.</p>
   </section>
 </div></main>
 
@@ -122,24 +123,42 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 {
 const PC=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const Q=[
- {s:'',iv:[0,4,7],p:1,full:'major'},
- {s:'m',iv:[0,3,7],p:1,full:'minor'},
- {s:'7',iv:[0,4,7,10],p:.94,full:'dominant 7th',x:1},
- {s:'maj7',iv:[0,4,7,11],p:.93,full:'major 7th',x:1},
- {s:'m7',iv:[0,3,7,10],p:.94,full:'minor 7th',x:1},
- {s:'sus4',iv:[0,5,7],p:.9,full:'suspended 4th',x:1},
- {s:'sus2',iv:[0,2,7],p:.88,full:'suspended 2nd',x:1},
- {s:'dim',iv:[0,3,6],p:.86,full:'diminished',x:1},
- {s:'aug',iv:[0,4,8],p:.84,full:'augmented',x:1}
+ {s:'',iv:[0,4,7],p:1,g:0.0,full:'major'},
+ {s:'m',iv:[0,3,7],p:1,g:0.047,full:'minor'},
+ {s:'7',iv:[0,4,7,10],p:.94,g:-0.051,full:'dominant 7th',x:1},
+ {s:'maj7',iv:[0,4,7,11],p:.93,g:-0.027,full:'major 7th',x:1},
+ {s:'m7',iv:[0,3,7,10],p:.94,g:-0.019,full:'minor 7th',x:1},
+ {s:'sus4',iv:[0,5,7],p:.9,g:-0.034,full:'suspended 4th',x:1},
+ {s:'sus2',iv:[0,2,7],p:.88,g:-0.018,full:'suspended 2nd',x:1},
+ {s:'dim',iv:[0,3,6],p:.86,g:0.036,full:'diminished',x:1},
+ {s:'aug',iv:[0,4,8],p:.84,g:-0.026,full:'augmented',x:1},
+ // x:2 = extended chords, only looked for in Guitar mode
+ {s:'5',iv:[0,7],p:.9,g:-0.047,full:'power chord',x:2},
+ {s:'6',iv:[0,4,7,9],g:.03,full:'major 6th',x:2},
+ {s:'m6',iv:[0,3,7,9],g:0.025,full:'minor 6th',x:2},
+ {s:'add9',iv:[0,2,4,7],g:-.025,full:'added 9th',x:2},
+ {s:'9',iv:[0,2,4,7,10],g:-0.017,full:'dominant 9th',x:2},
+ {s:'maj9',iv:[0,2,4,7,11],g:-0.005,full:'major 9th',x:2},
+ {s:'m9',iv:[0,2,3,7,10],g:0.044,full:'minor 9th',x:2},
+ {s:'13',iv:[0,4,7,9,10],g:0.023,full:'dominant 13th',x:2},
+ {s:'7sus4',iv:[0,5,7,10],g:-0.036,full:'7th suspended 4th',x:2},
+ {s:'7#9',iv:[0,3,4,7,10],g:0.011,full:'7th sharp 9',x:2},
+ {s:'m7b5',iv:[0,3,6,10],g:0.028,full:'half-diminished',x:2},
+ {s:'dim7',iv:[0,3,6,9],g:0.072,full:'diminished 7th',x:2},
+ {s:'mmaj7',iv:[0,3,7,11],g:0.009,full:'minor, major 7th',x:2}
 ];
-// templates with overtones: 3rd harmonic (+7), 5th harmonic (+4)
-const T=[];
-for(let r=0;r<12;r++)for(const q of Q){
+// p scales a chord type's score in Song mode, g shifts it in Guitar mode: both hold back types that are easy to mistake for plainer ones.
+// Templates include overtones: h3 = 3rd harmonic (+7), h5 = 5th harmonic (+4).
+function template(r,q,h3,h5,g5){
   const v=new Float32Array(12);
-  for(const i of q.iv){const n=(r+i)%12;v[n]+=1;v[(n+7)%12]+=.25;v[(n+4)%12]+=.1}
-  let m=0;for(const x of v)m+=x*x;m=Math.sqrt(m);for(let k=0;k<12;k++)v[k]/=m;
-  T.push({r,q,v,name:PC[r]+q.s});
+  for(const i of q.iv){
+    const n=(r+i)%12,g=i===7&&q.iv.length>4?g5:1; // guitar shapes for big chords often leave the 5th out
+    v[n]+=g;v[(n+7)%12]+=h3*g;v[(n+4)%12]+=h5*g;
+  }
+  return norm(v);
 }
+const T=[];
+for(let r=0;r<12;r++)for(const q of Q)T.push({r,q,v:template(r,q,.25,.1,1),vg:template(r,q,.17,.02,.2),name:PC[r]+q.s});
 
 // ---- Guitar voicings ----
 const OPEN={C:[-1,3,2,0,1,0],C7:[-1,3,2,3,1,0],Cmaj7:[-1,3,2,0,0,0],Csus2:[-1,3,0,0,1,3],Csus4:[-1,3,3,0,1,1],
@@ -147,10 +166,16 @@ D:[-1,-1,0,2,3,2],Dm:[-1,-1,0,2,3,1],D7:[-1,-1,0,2,1,2],Dmaj7:[-1,-1,0,2,2,2],Dm
 E:[0,2,2,1,0,0],Em:[0,2,2,0,0,0],E7:[0,2,0,1,0,0],Em7:[0,2,0,0,0,0],Emaj7:[0,2,1,1,0,0],Esus4:[0,2,2,2,0,0],
 Fmaj7:[-1,-1,3,2,1,0],G:[3,2,0,0,0,3],G7:[3,2,0,0,0,1],Gmaj7:[3,2,0,0,0,2],
 A:[-1,0,2,2,2,0],Am:[-1,0,2,2,1,0],A7:[-1,0,2,0,2,0],Am7:[-1,0,2,0,1,0],Amaj7:[-1,0,2,1,2,0],Asus2:[-1,0,2,2,0,0],Asus4:[-1,0,2,2,3,0],
-B7:[-1,2,1,2,0,2]};
+B7:[-1,2,1,2,0,2],
+Cadd9:[-1,3,2,0,3,0],Gadd9:[3,2,0,2,0,3],Dadd9:[-1,5,4,2,3,0],Eadd9:[0,2,4,1,0,0],Aadd9:[-1,0,2,4,2,0],
+C6:[-1,3,2,2,1,0],G6:[3,2,0,0,0,0],D6:[-1,-1,0,2,0,2],Dm6:[-1,-1,0,2,0,1],
+E9:[0,2,0,1,0,2],A9:[-1,0,2,4,2,3],G9:[3,-1,0,2,0,1],Amaj9:[-1,0,2,4,2,4],Em9:[0,2,0,0,0,2],Am9:[-1,0,5,5,0,0],
+D5:[-1,-1,0,2,3,-1],D7sus4:[-1,-1,0,2,1,3],G7sus4:[3,3,0,0,1,1],Ddim7:[-1,-1,0,1,0,1],Dm7b5:[-1,-1,0,1,1,1]};
 const N=null;
-const ESH={'':[0,2,2,1,0,0],m:[0,2,2,0,0,0],'7':[0,2,0,1,0,0],maj7:[0,N,1,1,0,N],m7:[0,2,0,0,0,0],sus4:[0,2,2,2,0,0],dim:[0,1,2,0,N,N],aug:[0,3,2,1,1,0]};
-const ASH={'':[N,0,2,2,2,0],m:[N,0,2,2,1,0],'7':[N,0,2,0,2,0],maj7:[N,0,2,1,2,0],m7:[N,0,2,0,1,0],sus4:[N,0,2,2,3,0],sus2:[N,0,2,2,0,0],dim:[N,0,1,2,1,N],aug:[N,0,3,2,2,1]};
+const ESH={'':[0,2,2,1,0,0],m:[0,2,2,0,0,0],'7':[0,2,0,1,0,0],maj7:[0,N,1,1,0,N],m7:[0,2,0,0,0,0],sus4:[0,2,2,2,0,0],dim:[0,1,2,0,N,N],aug:[0,3,2,1,1,0],
+'5':[0,2,2,N,N,N],'6':[0,2,2,1,2,0],m6:[0,2,2,0,2,0],m9:[0,2,0,0,0,2],'13':[0,N,0,1,2,N],'7sus4':[0,2,0,2,0,0],m7b5:[0,N,0,0,-1,N],dim7:[0,1,2,0,2,0],mmaj7:[0,2,1,0,0,0]};
+const ASH={'':[N,0,2,2,2,0],m:[N,0,2,2,1,0],'7':[N,0,2,0,2,0],maj7:[N,0,2,1,2,0],m7:[N,0,2,0,1,0],sus4:[N,0,2,2,3,0],sus2:[N,0,2,2,0,0],dim:[N,0,1,2,1,N],aug:[N,0,3,2,2,1],
+'5':[N,0,2,2,N,N],'6':[N,0,2,2,2,2],m6:[N,0,2,2,1,2],add9:[N,0,-1,-3,0,N],'9':[N,0,-1,0,0,0],maj9:[N,0,-1,1,0,N],m9:[N,0,-2,0,0,0],'7sus4':[N,0,2,0,3,0],'7#9':[N,0,-1,0,1,N],m7b5:[N,0,1,0,1,N],dim7:[N,0,1,2,1,2],mmaj7:[N,0,2,1,1,0]};
 const OPENMIDI=[40,45,50,55,59,64];
 function voicing(r,s){
   const name=PC[r]+s;
@@ -158,8 +183,11 @@ function voicing(r,s){
   const c=[];
   for(const [sh,base] of [[ESH,4],[ASH,9]]){
     if(!sh[s])continue;
-    const fr=(r-base+12)%12,f=sh[s].map(x=>x===N?-1:x+fr);
-    c.push({f,barre:fr,hi:Math.max(...f)});
+    // shapes that reach below the root's fret can't be barred, and move up an octave if they'd run off the nut
+    const low=Math.min(...sh[s].filter(x=>x!==N));
+    let fr=(r-base+12)%12;if(fr+low<0)fr+=12;
+    const f=sh[s].map(x=>x===N?-1:x+fr);
+    c.push({f,barre:low<0?0:fr,hi:Math.max(...f)});
   }
   c.sort((a,b)=>a.hi-b.hi);
   return c[0];
@@ -301,7 +329,7 @@ function chroma(){
   }
   const ps=new Float64Array(n+1);
   for(let i=0;i<n;i++)ps[i+1]=ps[i]+Math.max(F[i],-120);
-  const c=new Float32Array(12),b=new Float32Array(12),tilt=songMode?600:900;
+  const c=new Float32Array(12),b=new Float32Array(12);
   let sc=0,ss=0;
   for(let i=lo;i<hi;i++){
     const d=F[i];
@@ -314,7 +342,7 @@ function chroma(){
     // tuning: circular mean of each peak's offset from the A440 grid
     const d0=m0-Math.round(m0);sc+=ex*Math.cos(2*Math.PI*d0);ss+=ex*Math.sin(2*Math.PI*d0);
     const m=m0-tune,rm=Math.round(m),dev=m-rm;
-    const w=ex*Math.cos(dev*Math.PI)**2/(1+f/tilt);
+    const w=ex*Math.cos(dev*Math.PI)**2/(songMode?1+f/600:1+(f/500)**2); // Guitar mode favours the strings' own pitches over their overtones
     const k=((rm%12)+12)%12;c[k]+=w;if(f<300)b[k]+=w;
   }
   return[c,b,sc,ss];
@@ -333,10 +361,10 @@ function detectKey(){
 }
 function inKey(t){if(!key)return false;const sc=SCALE[key.mi?'min':'maj'];return t.q.iv.every(i=>sc.includes((t.r+i-key.t+24)%12))}
 function score(c,b){
-  const ext=$('sevenths').checked,bn=norm(b),out=[],bonus=key?(songMode?.08:.025)*Math.min(1,key.c/.8):0;
-  for(const t of T){if(t.q.x&&!ext)continue;
-    let d=0;for(let k=0;k<12;k++)d+=c[k]*t.v[k];
-    d=d*t.q.p+(songMode?.1:.08)*bn[t.r];
+  const ext=$('sevenths').checked,big=!songMode&&$('extended').checked,bn=norm(b),out=[],bonus=key?(songMode?.08:.025)*Math.min(1,key.c/.8):0;
+  for(const t of T){if(t.q.x===1&&!ext||t.q.x===2&&!big)continue;
+    const v=songMode?t.v:t.vg;let d=0;for(let k=0;k<12;k++)d+=c[k]*v[k];
+    d=songMode?d*t.q.p+.1*bn[t.r]:d+t.q.g+.2*bn[t.r];
     if(bonus&&inKey(t))d+=bonus;
     out.push({t,d});
   }
@@ -346,7 +374,7 @@ let frames=0;
 function tick(){
   const level=rms(),thr=1e-4*10**((100-$('sens').value)/33);
   let [c,b,sc,ss]=chroma();
-  const sa=songMode?.3:.35,need=songMode?5:4,floor=songMode?.5:.62;
+  const sa=songMode?.3:.5,need=songMode?5:3,floor=songMode?.5:.72;
   if(level<thr){quiet++;S=S.map(x=>x*.85);B=B.map(x=>x*.85)}
   else{quiet=0;
     tC=tC*.995+sc;tS=tS*.995+ss;tune=Math.atan2(tS,tC)/(2*Math.PI);
@@ -368,7 +396,8 @@ function tick(){
   if(cur){const nm=PC[cur.r]+(/^m(?!aj)/.test(cur.q.s)?'m':'');tally[nm]=(tally[nm]||0)+1}
   if(cur&&best.t.name===cur.name){candN=0;showConf(best,scs);return}
   if(cand&&cand.name===best.t.name)candN++;else{cand=best.t;candN=1}
-  if(candN>=need){cur=best.t;candN=0;show(cur,best,scs);hist.push(cur.name);if(hist.length>40)hist.shift();drawHist()}
+  if(candN>=(best.t.q.x===2?6:need)){ // two chords overlapping mid-change can look like an extended one, so those wait longer
+    cur=best.t;candN=0;show(cur,best,scs);hist.push(cur.name);if(hist.length>40)hist.shift();drawHist()}
 }
 function showKey(){
   $('key').textContent=key?PC[key.t]+(key.mi?' minor':' major'):(Kw>0?'listening…':'—');
@@ -383,7 +412,7 @@ function subText(t){
   return s;
 }
 function showConf(best,sc){
-  $('conf').firstChild.style.width=Math.min(100,Math.max(0,(best.d-.55)/.4*100))+'%';
+  $('conf').firstChild.style.width=Math.min(100,Math.max(0,(best.d-(songMode?.55:.75))/.4*100))+'%';
   $('alts').innerHTML=sc.length>2?'Or maybe: '+sc.slice(1,4).map(x=>`<b>${x.t.name}</b>`).join(' · '):'';
 }
 function show(t,best,sc){
