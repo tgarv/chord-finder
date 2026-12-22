@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chord listener</title>
-<meta name="claude:search" content="A live chord recognizer for guitarists: it listens to audio from the microphone, an uploaded song file or a built-in demo progression, works out the chord being played with an FFT and pitch-class chroma matching, and draws the guitar fingering. Learns the progression to show which chord is coming next, and collects every chord in the song with its fingering. Shows a big chord name, fretboard diagrams, a 12-note meter and a history strip. Similar to chord-detection apps like Chordify.">
+<meta name="claude:search" content="A live chord recognizer for guitarists: it listens to audio from the microphone, an uploaded song file or a built-in demo progression, works out the chord being played with an FFT and pitch-class chroma matching, and draws the guitar fingering. Shows a big chord name, a fretboard diagram, a 12-note chroma meter, runner-up chords and a history strip. Similar to chord-detection apps like Chordify.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -24,58 +24,16 @@ button:focus-visible,.file:focus-within,input:focus-visible{outline:3px solid va
 #msg{color:#ffd0d4;font-size:15px;flex-basis:100%;min-height:1.2em;margin:0}
 audio{width:100%;max-width:520px;height:40px}
 .stage{background:linear-gradient(var(--wood),var(--wood2));color:#f6ece6;padding:8px 16px 28px}
-.stage .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.9fr);gap:20px 28px;align-items:center}
-.stage h2{font-size:17px;font-weight:600;color:#d8c3b9;margin:0}
-.live header p:not(#msg){display:none}
-#name{transition:opacity .12s;white-space:nowrap;font-size:clamp(72px,13vw,160px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.stage .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:720px){.stage .wrap{grid-template-columns:minmax(0,1fr)}}
+#name{font-size:clamp(84px,17vw,180px);font-weight:800;line-height:1;letter-spacing:-.02em}
 #name small{font-size:.42em;font-weight:600;color:var(--acc)}
 #sub{color:#d8c3b9;font-size:17px;margin-top:6px}
 #tones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 #tones span{background:#f6ece6;color:var(--wood);border-radius:16px;padding:2px 12px;font-weight:600}
 #conf{height:8px;background:#ffffff22;border-radius:4px;margin-top:16px;max-width:360px;overflow:hidden}
 #conf i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
-#name.guess{opacity:.6}
-#diag{width:100%;max-width:290px;aspect-ratio:240/260;justify-self:center}
-#diag svg,#nextDiag svg,#song svg{display:block;width:100%}
-#nextCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;background:#2a130e;border:2px solid transparent;border-radius:16px;padding:16px;min-height:190px}
-#nextCard.soon{border-color:var(--acc)}
-#nextName{font-size:clamp(44px,5vw,64px);font-weight:800;line-height:1.1;white-space:nowrap}
-#nextName small,#song small{font-size:.6em;font-weight:600;color:var(--acc)}
-#nextWhy{font-size:15px;color:#d8c3b9}
-#nextWhy b{color:#f6ece6}
-#due{height:8px;background:#ffffff22;border-radius:4px;margin-top:12px;overflow:hidden}
-#due i{display:block;height:100%;width:0;background:#f6ece6}
-.soon #due i{background:var(--acc)}
-.songc{grid-column:1/-1}
-.songh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
-#song{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-#song li{background:#2a130e;border:2px solid transparent;border-radius:14px;padding:8px 10px;text-align:center}
-#song b{display:block;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap}
-#song span{display:block;font-size:14px;color:#d8c3b9;min-height:1.5em}
-#song .now{background:#f6ece6;color:var(--wood)}
-#song .now svg{filter:invert(1) hue-rotate(180deg)}
-#song .now span{color:var(--wood2)}
-#song .now small{color:#b3202f}
-#song .next{border-color:var(--acc)}
-#song .empty{grid-column:1/-1;text-align:start;padding:16px;color:#d8c3b9}
-@media(max-width:900px){
-  .stage .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
-  #nextCard{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 92px;min-height:0;padding:12px 16px}
-  .nowc #alts{display:none}
-  #song{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
-}
-@media(max-width:600px){
-  .live header{padding-top:12px}
-  .live .bar{padding-bottom:8px;gap:8px}
-  .live h1,.live #tones,.live #conf{display:none}
-  .live .stage{padding-top:0}
-  .live #diag{max-width:165px}
-  #nextCard{grid-template-columns:minmax(0,1fr) 84px;padding:8px 14px}
-  #nextName{font-size:40px}
-  #due{margin-top:6px}
-  #song li{padding:6px}
-  #song b{font-size:21px}
-}
+#diag{width:100%;max-width:340px;justify-self:center}
 .seg{display:inline-flex;border:2px solid #f6ece6;border-radius:22px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-height:40px}
 #keyl{font-size:17px;color:#d8c3b9;margin-bottom:6px}
@@ -95,7 +53,6 @@ h2{font-size:22px;line-height:1.15;margin:0 0 10px}
 #hist{display:flex;flex-wrap:wrap;gap:8px}
 #hist span{border:1px solid var(--line);border-radius:18px;padding:4px 14px;font-weight:600;background:var(--card)}
 #hist span:last-child{background:var(--acc);border-color:var(--acc);color:#1d0b08}
-#hist em{font-style:normal;color:var(--mute)}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;font-size:15px;color:var(--mute)}
 input[type=range]{width:180px;accent-color:var(--acc)}
 .how{grid-column:1/-1;border-top:1px solid var(--line);padding-top:18px}
@@ -109,7 +66,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 <body>
 <header><div class="wrap">
   <h1>Chord listener</h1>
-  <p>Play guitar near the mic, load a song, or hit Demo (switch to Song mode for recordings). It picks out the 12 notes with an FFT, matches them against chord shapes, and shows you how to finger the chord. Once a progression repeats, it tells you what's coming next.</p>
+  <p>Play guitar near the mic, load a song, or hit Demo (switch to Song mode for recordings). It picks out the 12 notes with an FFT, matches them against chord shapes, and shows you how to finger the chord.</p>
   <div class="bar">
     <button id="mic" type="button">● Listen</button>
     <label class="file" id="fileL">♪ Open song<input id="file" type="file" accept="audio/*"></label>
@@ -121,7 +78,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
 </div></header>
 
 <section class="stage"><div class="wrap">
-  <div class="nowc">
+  <div>
     <div id="keyl">Key <b id="key">—</b> <span id="tune"></span></div>
     <div id="name">—</div>
     <div id="sub">Waiting for sound</div>
@@ -129,15 +86,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
     <div id="conf"><i></i></div>
     <div id="alts"></div>
   </div>
-  <div id="diag"></div>
-  <div id="nextCard">
-    <div><h2>Up next</h2><div id="nextName">…</div><div id="nextWhy">Learning the progression</div><div id="due"><i></i></div></div>
-    <div id="nextDiag"></div>
-  </div>
-  <div class="songc">
-    <div class="songh"><h2>Chords in this song</h2><button id="clear" type="button">New song</button></div>
-    <ul id="song"></ul>
-  </div>
+  <svg id="diag" viewBox="0 0 220 260" role="img" aria-label="Guitar chord diagram"></svg>
 </div></section>
 
 <main><div class="wrap">
@@ -151,19 +100,19 @@ input[type=range]{width:180px;accent-color:var(--acc)}
     </div>
   </section>
   <section>
-    <h2>In the order played</h2>
-    <div id="hist"></div>
+    <h2>Chords so far</h2>
+    <div id="hist"><span class="note" style="border:0;background:none;color:var(--mute);padding:0">Nothing yet</span></div>
+    <div class="row"><button id="clear" type="button" style="color:var(--ink);border-color:var(--line);min-height:40px">Clear</button></div>
   </section>
   <section class="how">
     <h2>How it works</h2>
     <ol>
-      <li><b>Two FFTs</b>A long one (about 3 Hz per bin) separates the low strings. A short one covers everything above 230 Hz and reacts twice as fast to a change.</li>
-      <li><b>Peaks to pitch classes</b>Each spectral peak between 70 Hz and 1.8 kHz is mapped to its note and folded into one octave, giving the 12-bar chart above.</li>
-      <li><b>Template matching</b>The notes are compared with 108 chord templates (12 roots × 9 types), including each note's overtones. A strong bass note favours that root.</li>
-      <li><b>Quick guess, steady check</b>Two trackers run side by side. The quick one puts a chord on screen straight away, slightly faded. The steady one confirms it, and only confirmed chords go into the song's memory.</li>
-      <li><b>Up next</b>The last one to four chords are matched against everything played so far. What usually followed is what's shown, and the bar fills over how long the current chord usually lasts. Expected chords also need less evidence, so they show up sooner.</li>
+      <li><b>FFT</b>A 16384-point FFT gives about 3 Hz per bin, enough to tell apart the notes of a low E string, which are only about 5 Hz apart.</li>
+      <li><b>Peaks to pitch classes</b>Each spectral peak between 70 Hz and 1.8 kHz is mapped to its note and folded into one octave, giving the 12-bar chroma above.</li>
+      <li><b>Template matching</b>The chroma is compared with 108 chord templates (12 roots × 9 types), including each note's overtones. A strong bass note favours that root.</li>
+      <li><b>Smoothing</b>A new chord has to win for about a quarter of a second before the display changes, so passing notes don't make it flicker.</li>
       <li><b>Key and tuning</b>The notes of the last 10–25 seconds are matched against major and minor key profiles. Chords that belong to the key get a small head start. The page also measures how sharp or flat the recording is and shifts its note grid to match.</li>
-      <li><b>Song mode</b>Keeps one loud melody note from outweighing the chord, takes a little more convincing before it switches, and leans harder on the key.</li>
+      <li><b>Song mode</b>Uses a median over recent frames to strip out drum hits, listens over a longer window, waits longer before switching, and leans harder on the key.</li>
     </ol>
     <p class="note">Use Guitar mode for playing yourself and Song mode for recordings. Limits: full mixes with loud vocals, drums or bass lines are harder than solo guitar. Inversions and extended chords (9ths, 13ths) are reported as the closest simpler chord.</p>
   </section>
@@ -217,14 +166,16 @@ function voicing(r,s){
 }
 
 // ---- Diagram ----
-function diagram(r,s,mini){
+const diag=document.getElementById('diag');
+function drawDiagram(r,s){
+  if(r==null){diag.innerHTML='';return}
   const v=voicing(r,s),f=v.f,played=f.filter(x=>x>0);
   const minF=played.length?Math.min(...played):1,maxF=played.length?Math.max(...played):1;
   const start=maxF<=4?1:minF;
   const x0=30,y0=46,w=160,h=180,sg=w/5,fg=h/5;
   let o='';
   if(start===1)o+=`<rect x="${x0-2}" y="${y0-7}" width="${w+4}" height="7" rx="2" fill="#f6ece6"/>`;
-  else o+=`<text x="${x0+w+14}" y="${y0+fg/2+6}" fill="#f6ece6" font-size="17" font-weight="600">${start}fr</text>`;
+  else o+=`<text x="${x0+w+10}" y="${y0+fg/2+6}" fill="#f6ece6" font-size="17" font-weight="600">${start}fr</text>`;
   for(let i=0;i<=5;i++)o+=`<line x1="${x0}" x2="${x0+w}" y1="${y0+i*fg}" y2="${y0+i*fg}" stroke="#d9c9bd" stroke-width="2"/>`;
   for(let i=0;i<6;i++)o+=`<line x1="${x0+i*sg}" x2="${x0+i*sg}" y1="${y0}" y2="${y0+h}" stroke="#f6ece6" stroke-width="${2.6-i*.3}"/>`;
   if(v.barre){
@@ -237,9 +188,10 @@ function diagram(r,s,mini){
     if(x<0)o+=`<text x="${cx}" y="${y0-16}" text-anchor="middle" fill="#d8c3b9" font-size="18">×</text>`;
     else if(x===0)o+=`<circle cx="${cx}" cy="${y0-21}" r="7" fill="none" stroke="#f6ece6" stroke-width="2"/>`;
     else o+=`<circle cx="${cx}" cy="${y0+(x-start+.5)*fg}" r="12" fill="#ff5c6c"/>`;
-    if(x>=0&&!mini)o+=`<text x="${cx}" y="${y0+h+24}" text-anchor="middle" fill="#d8c3b9" font-size="14">${PC[(OPENMIDI[i]+x)%12]}</text>`;
+    if(x>=0)o+=`<text x="${cx}" y="${y0+h+24}" text-anchor="middle" fill="#d8c3b9" font-size="14">${PC[(OPENMIDI[i]+x)%12]}</text>`;
   });
-  return `<svg viewBox="${mini?'8 12 230 220':'0 0 240 260'}" role="img" aria-label="${PC[r]+s} fingering, low to high: ${f.map(x=>x<0?'x':x).join(' ')}">${o}</svg>`;
+  diag.innerHTML=o;
+  diag.setAttribute('aria-label',`${PC[r]+s} fingering, low to high: ${f.map(x=>x<0?'x':x).join(' ')}`);
 }
 
 // ---- UI pieces ----
@@ -250,17 +202,13 @@ const bars=[...chromaEl.children];
 const msg=t=>$('msg').textContent=t;
 
 // ---- Audio graph ----
-let ctx,an,anF,input,src,stream,demoTimer,demoNodes=[],mode='';
+let ctx,an,src,stream,demoTimer,demoNodes=[],mode='';
 const FFT=16384;
 function ensureCtx(){
-  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=FFT;an.smoothingTimeConstant=0;
-    anF=ctx.createAnalyser();anF.fftSize=FFT/2;anF.smoothingTimeConstant=0;input=ctx.createGain();input.connect(an);input.connect(anF);
-    freq=new Float32Array(an.frequencyBinCount);freqF=new Float32Array(anF.frequencyBinCount);td=new Float32Array(2048);requestAnimationFrame(loop)}
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=FFT;an.smoothingTimeConstant=.5;an.minDecibels=-110;an.maxDecibels=-10;
+    freq=new Float32Array(an.frequencyBinCount);td=new Float32Array(2048);loop()}
   if(ctx.state==='suspended')ctx.resume();
 }
-// Keep what was learned when you stop and restart the mic; start afresh when the source changes.
-let lastKind='';
-function begin(kind){mode=kind;document.body.classList.add('live');if(kind!==lastKind||kind!=='mic')resetSong();lastKind=kind}
 function stopAll(){
   if(src){try{src.disconnect()}catch(e){}src=null}
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
@@ -269,15 +217,15 @@ function stopAll(){
   const p=$('player');p.pause();
   ['mic','demo','fileL'].forEach(i=>$(i).classList.remove('on'));
   $('mic').textContent='● Listen';$('demo').textContent='▶ Demo';
-  mode='';document.body.classList.remove('live');resetSignal();next=null;show(null);if(seq.length)seq.push(null);drawSong();showNext(0);
+  mode='';resetAnalysis();
 }
 $('mic').onclick=async()=>{
   if(mode==='mic'){stopAll();return}
   stopAll();ensureCtx();
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    src=ctx.createMediaStreamSource(stream);src.connect(input);
-    begin('mic');$('mic').classList.add('on');$('mic').textContent='■ Stop listening';msg('Listening… strum a chord.');
+    src=ctx.createMediaStreamSource(stream);src.connect(an);
+    mode='mic';$('mic').classList.add('on');$('mic').textContent='■ Stop listening';msg('Listening… strum a chord.');
   }catch(e){
     msg(location.protocol==='file:'||!/claude/.test(location.host+document.referrer)?'Couldn’t open the microphone ('+(e.name||'error')+'). Check that this browser and site have mic permission, then try again.':'The microphone is blocked on claude.ai, even in a full tab. Open a song or try the demo, or download this page’s HTML file and open it in Chrome, Firefox or Edge to use the mic.');
   }
@@ -288,73 +236,73 @@ $('file').onchange=e=>{
   stopAll();ensureCtx();
   const p=$('player');p.hidden=false;p.src=URL.createObjectURL(fl);
   if(!mediaSrc){mediaSrc=ctx.createMediaElementSource(p);mediaSrc.connect(ctx.destination)}
-  mediaSrc.connect(input);src=null;
-  begin('file');$('fileL').classList.add('on');msg('Playing '+fl.name);
+  mediaSrc.connect(an);src=null;
+  mode='file';$('fileL').classList.add('on');msg('Playing '+fl.name);
   p.play().catch(()=>msg('Press play on the player to start.'));
 };
-$('player').onplay=()=>{ensureCtx();if(!mode){mode='file';document.body.classList.add('live');$('fileL').classList.add('on')}if(mediaSrc){try{mediaSrc.connect(input)}catch(e){}}};
-
-$('player').onseeked=()=>{resetSignal();if(seq.length)seq.push(null)};
+$('player').onplay=()=>{ensureCtx();if(mediaSrc){try{mediaSrc.connect(an)}catch(e){}}};
 
 // Demo: plucked-string synth playing real guitar voicings
 let demoOut;
-const PROG=[[0,''],[7,''],[9,'m'],[5,''],[0,''],[4,'m'],[5,''],[7,'7']];
-function strum(r,s,t,len){
+const PROG=[[0,''],[7,''],[9,'m'],[5,''],[0,''],[2,'m'],[7,'7'],[0,''],[4,'m'],[5,''],[7,'sus4'],[7,'']];
+function strum(r,s,t){
   const f=voicing(r,s).f;
   f.forEach((x,i)=>{if(x<0)return;
     const hz=440*2**((OPENMIDI[i]+x-69)/12),st=t+i*.03;
     const o=ctx.createOscillator(),lp=ctx.createBiquadFilter(),g=ctx.createGain();
     o.type='sawtooth';o.frequency.value=hz;
     lp.type='lowpass';lp.frequency.setValueAtTime(hz*8,st);lp.frequency.exponentialRampToValueAtTime(hz*2,st+1.2);
-    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.09,st+.005);g.gain.exponentialRampToValueAtTime(.03,t+len-.02);g.gain.linearRampToValueAtTime(0,t+len+.05);
-    o.connect(lp).connect(g).connect(demoOut);o.start(st);o.stop(t+len+.1);demoNodes.push(o);
+    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.09,st+.005);g.gain.exponentialRampToValueAtTime(.002,st+1.9);
+    o.connect(lp).connect(g).connect(demoOut);o.start(st);o.stop(st+2);demoNodes.push(o);
   });
 }
 $('demo').onclick=()=>{
   if(mode==='demo'){stopAll();return}
   stopAll();ensureCtx();
-  demoOut=ctx.createGain();demoOut.connect(ctx.destination);demoOut.connect(input);
-  begin('demo');$('demo').classList.add('on');$('demo').textContent='■ Stop demo';
+  demoOut=ctx.createGain();demoOut.connect(ctx.destination);demoOut.connect(an);
+  mode='demo';$('demo').classList.add('on');$('demo').textContent='■ Stop demo';
   let k=0;
   const step=()=>{const [r,s]=PROG[k%PROG.length];
-    const t=ctx.currentTime+.05;strum(r,s,t,.6);strum(r,s,t+.6,.6);
-    msg('Demo is strumming '+PC[r]+s+'. The pattern repeats after 8 chords; watch Up next.');
-    demoNodes=demoNodes.slice(-60);k++;demoTimer=setTimeout(step,1200)};
+    const t=ctx.currentTime+.05;strum(r,s,t);strum(r,s,t+1);
+    msg('Demo is strumming '+PC[r]+s+' — see if the detector agrees.');
+    demoNodes=demoNodes.slice(-60);k++;demoTimer=setTimeout(step,2000)};
   step();
 };
-$('clear').onclick=resetSong;
+$('clear').onclick=()=>{hist=[];drawHist();resetAnalysis()};
 function setMode(song){
-  songMode=song;
+  songMode=song;hbuf=null;
   $('modeSong').classList.toggle('on',song);$('modeGuitar').classList.toggle('on',!song);
   $('modeSong').setAttribute('aria-pressed',song);$('modeGuitar').setAttribute('aria-pressed',!song);
+  if(an)an.smoothingTimeConstant=.5;
   try{localStorage.setItem('chordMode',song?'song':'guitar')}catch(e){}
 }
 $('modeGuitar').onclick=()=>setMode(false);
 $('modeSong').onclick=()=>setMode(true);
 
 // ---- Analysis ----
-let freq,freqF,td,S=new Float32Array(12),B=new Float32Array(12),cur=null,quietT=0;
-let tally={},songMode=false,tune=0,tC=0,tS=0,K=new Float32Array(12),Kw=0,key=null;
-// Two trackers run side by side: the quick one drives the big chord name, the steady one confirms it and writes the song memory.
-const tracker=()=>({p:new Float64Array(T.length).fill(1/T.length),i:-1,fp:0});
-let quick=tracker(),steady=tracker(),S2=new Float32Array(12),B2=new Float32Array(12),pend=null,pendT=0;
+let freq,td,S=new Float32Array(12),B=new Float32Array(12),cur=null,cand=null,candN=0,hist=[],quiet=0;
+let tally={},songMode=false,hbuf=null,hpos=0,hcount=0,spec=null;
+let tune=0,tC=0,tS=0,K=new Float32Array(12),Kw=0,key=null;
 const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 const SCALE={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10,11]};
 const ROMAN=['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
-// A "family" treats G, G7 and Gmaj7 as one step of a progression, so a flickering 7th doesn't break the pattern.
-const famOf=t=>PC[t.r]+(/^m(?!aj)|dim/.test(t.q.s)?'m':/^sus/.test(t.q.s)?'sus':'');
-for(const t of T)t.fam=famOf(t);
-const byName=Object.fromEntries(T.map(t=>[t.name,t]));
-
-function resetSignal(){S.fill(0);B.fill(0);S2.fill(0);B2.fill(0);quick=tracker();steady=tracker();pend=null;cur=null;quietT=0}
-function resetSong(){resetSignal();tally={};K.fill(0);Kw=0;key=null;tune=0;tC=0;tS=0;seq=[];heard={};next=null;show(null);showKey();drawSong()}
-
-// Spectral peaks between lo and hi Hz, folded into 12 pitch classes.
-function chroma(node,F,loHz,hiHz,out){
-  node.getFloatFrequencyData(F);
-  const bw=ctx.sampleRate/node.fftSize,lo=Math.floor(loHz/bw),hi=Math.ceil(hiHz/bw),n=hi+60;
-  const ps=new Float64Array(n+1),tilt=songMode?600:900;
+function resetAnalysis(){tally={};S.fill(0);B.fill(0);K.fill(0);Kw=0;key=null;tune=0;tC=0;tS=0;hbuf=null;cur=null;cand=null;show(null);showKey()}
+function chroma(){
+  an.getFloatFrequencyData(freq);
+  const sr=ctx.sampleRate,bw=sr/FFT,lo=Math.floor(70/bw),hi=Math.ceil(1800/bw),n=hi+60;
+  let F=freq;
+  if(songMode){ // harmonic/percussive split: per-bin median over recent frames removes drum hits
+    const H=5;
+    if(!hbuf||hbuf[0].length!==n){hbuf=Array.from({length:H},()=>new Float32Array(n));hpos=0;hcount=0;spec=new Float32Array(n)}
+    hbuf[hpos].set(freq.subarray(0,n));hpos=(hpos+1)%H;hcount=Math.min(H,hcount+1);
+    const tmp=new Float32Array(hcount);
+    for(let i=0;i<n;i++){for(let j=0;j<hcount;j++)tmp[j]=hbuf[j][i];tmp.sort();spec[i]=tmp[hcount>>1]}
+    F=spec;
+  }
+  const ps=new Float64Array(n+1);
   for(let i=0;i<n;i++)ps[i+1]=ps[i]+Math.max(F[i],-120);
+  const c=new Float32Array(12),b=new Float32Array(12),tilt=songMode?600:900;
+  let sc=0,ss=0;
   for(let i=lo;i<hi;i++){
     const d=F[i];
     if(d<-95||d<F[i-1]||d<F[i+1])continue;
@@ -364,11 +312,12 @@ function chroma(node,F,loHz,hiHz,out){
     const p=.5*(F[i-1]-F[i+1])/(F[i-1]-2*d+F[i+1]);
     const f=(i+(isFinite(p)?p:0))*bw,m0=69+12*Math.log2(f/440);
     // tuning: circular mean of each peak's offset from the A440 grid
-    const d0=m0-Math.round(m0);out.sc+=ex*Math.cos(2*Math.PI*d0);out.ss+=ex*Math.sin(2*Math.PI*d0);
+    const d0=m0-Math.round(m0);sc+=ex*Math.cos(2*Math.PI*d0);ss+=ex*Math.sin(2*Math.PI*d0);
     const m=m0-tune,rm=Math.round(m),dev=m-rm;
     const w=ex*Math.cos(dev*Math.PI)**2/(1+f/tilt);
-    const k=((rm%12)+12)%12;out.c[k]+=w;if(f<300)out.b[k]+=w;
+    const k=((rm%12)+12)%12;c[k]+=w;if(f<300)b[k]+=w;
   }
+  return[c,b,sc,ss];
 }
 function rms(){an.getFloatTimeDomainData(td);let s=0;for(const x of td)s+=x*x;return Math.sqrt(s/td.length)}
 function norm(v){let m=0;for(const x of v)m+=x*x;m=Math.sqrt(m);return m>0?v.map(x=>x/m):v}
@@ -380,188 +329,77 @@ function detectKey(){
   // relative major/minor share the same notes: settle it by which tonic chord we've heard more
   const [x,y]=r,rel=k=>k.mi?(k.t+3)%12:(k.t+9)%12;
   if(y&&x.mi!==y.mi&&rel(x)===y.t&&x.c-y.c<.1){const tc=k=>tally[PC[k.t]+(k.mi?'m':'')]||0;if(tc(y)>tc(x)*1.3){r[0]=y;r[1]=x}}
-  key=Kw>.12&&r[0].c>.5?{t:r[0].t,mi:r[0].mi,c:r[0].c}:null;
+  key=Kw>.12&&r[0].c>.5?{t:r[0].t,mi:r[0].mi,c:r[0].c,m:r[0].c-r[1].c}:null;
 }
 function inKey(t){if(!key)return false;const sc=SCALE[key.mi?'min':'maj'];return t.q.iv.every(i=>sc.includes((t.r+i-key.t+24)%12))}
 function score(c,b){
-  const ext=$('sevenths').checked,bn=norm(b),bonus=key?(songMode?.08:.025)*Math.min(1,key.c/.8):0;
-  return T.map(t=>{
-    if(t.q.x&&!ext)return -1;
+  const ext=$('sevenths').checked,bn=norm(b),out=[],bonus=key?(songMode?.08:.025)*Math.min(1,key.c/.8):0;
+  for(const t of T){if(t.q.x&&!ext)continue;
     let d=0;for(let k=0;k<12;k++)d+=c[k]*t.v[k];
-    return d*t.q.p+(songMode?.1:.08)*bn[t.r]+(bonus&&inKey(t)?bonus:0);
-  });
-}
-
-// ---- Progression memory: what was played, and what usually follows ----
-let seq=[],next=null,heard={},ctxWas=''; // seq: {f:family, name, t0, dur, v:{variant:seconds}} or null for a pause
-const MINSEG=.2;
-function noteChord(t,now,dt){
-  let s=seq[seq.length-1];
-  if(!s||s.f!==t.fam){
-    if(s&&s.dur<MINSEG){seq.pop();s=seq[seq.length-1]} // too short to be real: a blip during the change
-    if(!s||s.f!==t.fam){s={f:t.fam,name:t.name,t0:now,dur:0,v:{}};seq.push(s);if(seq.length>400)seq.shift()}
+    d=d*t.q.p+(songMode?.1:.08)*bn[t.r];
+    if(bonus&&inKey(t))d+=bonus;
+    out.push({t,d});
   }
-  s.dur=now-s.t0;s.v[t.name]=(s.v[t.name]||0)+dt;
-  s.name=Object.keys(s.v).reduce((a,b)=>s.v[b]>s.v[a]?b:a);
+  return out.sort((a,b)=>b.d-a.d);
 }
-const median=a=>{a=a.slice().sort((x,y)=>x-y);return a[a.length>>1]};
-// Match the last 1–4 chords against everything heard so far; longer matches count for more.
-function predict(){
-  // what's on screen may be ahead of the steady memory, so tack it on
-  const l=seq[seq.length-1],q=l&&cur&&cur.fam!==l.f?(l.dur<MINSEG?seq.slice(0,-1):seq).concat({f:cur.fam,dur:0}):seq;
-  const n=q.length-1;if(n<1||!q[n])return null;
-  const P={};let rest=1,durs=null;
-  for(let L=4;L>=1;L--){
-    if(n-L+1<0)continue;
-    const cnt={};let tot=0;const d=[];
-    for(let e=L-1;e<n;e++){
-      let k=0;while(k<L&&q[e-k]&&q[n-k]&&q[e-k].f===q[n-k].f)k++;
-      if(k<L||!q[e+1])continue;
-      cnt[q[e+1].f]=(cnt[q[e+1].f]||0)+1;tot++;d.push(q[e].dur);
-    }
-    if(!tot)continue;
-    if(!durs)durs=d;
-    const lam=tot/(tot+.6);for(const f in cnt)P[f]=(P[f]||0)+rest*lam*cnt[f]/tot;rest*=1-lam;
-  }
-  if(!durs)return null;
-  const top=Object.keys(P).sort((a,b)=>P[b]-P[a]);
-  return{P,rest,f:top[0],p:P[top[0]],alt:top[1]&&P[top[1]]>.15?top[1]:null,dur:median(durs.slice(-6))};
-}
-// Every chord heard, in order of first appearance. Blips are left out; a 7th/sus variant folds into its plain chord unless it's held for real.
-function palette(){
-  const fam=new Map();
-  for(const s of seq){if(!s)continue;let e=fam.get(s.f);if(!e)fam.set(s.f,e={f:s.f,n:0,time:0,v:{}});e.n++;e.time+=s.dur;for(const k in s.v)e.v[k]=(e.v[k]||0)+s.v[k]}
-  const all=[...fam.values()],total=all.reduce((a,e)=>a+e.time,0);
-  return all.filter(e=>e.f===(cur&&cur.fam)||((e.n>1||e.time>.55)&&e.time>total*.015)).map(e=>{
-    e.name=Object.keys(e.v).reduce((a,b)=>e.v[b]>e.v[a]?b:a);return e});
-}
-
-// Guitar mode reacts as fast as it can; Song mode is calmer because vocals and drums throw off single frames.
-// beta: how hard new evidence pulls. tau: smoothing (s). haz: how readily chords change. The "2" values are the steady tracker's.
-const TUNE={
-  guitar:{beta:22,tau:.04,haz:2,beta2:12,tau2:.08,haz2:.8},
-  song:{beta:10,tau:.05,haz:1.2,beta2:5,tau2:.15,haz2:.8},
-  newHold:.12 // extra wait (s) before showing a chord this song hasn't used and the steady tracker doesn't back
-};
-// Each chord's probability is carried over, leaks towards likely next chords, then is weighed by the new evidence.
-function track(k,d,best,beta,h,prior,dt){
-  let sum=0;const p=k.p;
-  for(let i=0;i<p.length;i++){
-    if(d[i]<0){p[i]=0;continue}
-    p[i]=(p[i]*(1-h)+h*prior[i])*Math.exp(beta*30*dt*(d[i]-best))+1e-30;sum+=p[i];
-  }
-  let bi=0;for(let i=0;i<p.length;i++){p[i]/=sum;if(p[i]>p[bi])bi=i}
-  k.i=bi;k.fp=T.reduce((a,x,i)=>x.fam===T[bi].fam?a+p[i]:a,0);
-  return T[bi];
-}
-let frames=0,lastTick=0;
-function tick(now){
-  const dt=Math.min(.2,Math.max(.001,now-lastTick));lastTick=now;
+let frames=0;
+function tick(){
   const level=rms(),thr=1e-4*10**((100-$('sens').value)/33);
-  if(level<thr){
-    quietT+=dt;const k=Math.exp(-dt/.3);S=S.map(x=>x*k);B=B.map(x=>x*k);drawBars();
-    if(quietT>.6&&cur){resetSignal();quietT=.6;next=null;show(null);drawSong()}
-    if(quietT>2.5&&seq.length&&seq[seq.length-1])seq.push(null);
-    return;
+  let [c,b,sc,ss]=chroma();
+  const sa=songMode?.3:.35,need=songMode?5:4,floor=songMode?.5:.62;
+  if(level<thr){quiet++;S=S.map(x=>x*.85);B=B.map(x=>x*.85)}
+  else{quiet=0;
+    tC=tC*.995+sc;tS=tS*.995+ss;tune=Math.atan2(tS,tC)/(2*Math.PI);
+    if(songMode)c=c.map(Math.sqrt); // compress: one loud melody note shouldn't outweigh the chord
+    c=norm(c);b=norm(b);
+    for(let k=0;k<12;k++){S[k]=(1-sa)*S[k]+sa*c[k];B[k]=.8*B[k]+.2*b[k]}
+    // each note's 3rd harmonic lands a fifth up and would drag the key sharp: remove that share first
+    const kc=c.map((x,k)=>Math.max(0,x-.3*c[(k+5)%12]));
+    const ka=1/(22*(songMode?25:12));for(let k=0;k<12;k++)K[k]=(1-ka)*K[k]+ka*kc[k];Kw=1-(1-Kw)*(1-ka);
+    if(++frames%11===0){detectKey();showKey()}
   }
-  quietT=0;const M=TUNE[songMode?'song':'guitar'];
-  // Long window separates the low notes; short window reacts about twice as fast to a change.
-  const o={c:new Float32Array(12),b:new Float32Array(12),sc:0,ss:0};
-  chroma(an,freq,70,230,o);chroma(anF,freqF,230,1800,o);
-  const td_=Math.exp(-dt/10);tC=tC*td_+o.sc;tS=tS*td_+o.ss;tune=Math.atan2(tS,tC)/(2*Math.PI);
-  let c=o.c;if(songMode)c=c.map(Math.sqrt); // compress: one loud melody note shouldn't outweigh the chord
-  c=norm(c);const b=norm(o.b),sa=1-Math.exp(-dt/M.tau);
-  for(let k=0;k<12;k++){S[k]+=sa*(c[k]-S[k]);B[k]+=sa*(b[k]-B[k])}
-  // each note's 3rd harmonic lands a fifth up and would drag the key sharp: remove that share first
-  const kc=c.map((x,k)=>Math.max(0,x-.3*c[(k+5)%12])),ka=dt/(songMode?25:12);
-  for(let k=0;k<12;k++)K[k]+=ka*(kc[k]-K[k]);Kw=1-(1-Kw)*(1-ka);
-  if(++frames%15===0){detectKey();showKey()}
-  drawBars();
-
-  const sb=1-Math.exp(-dt/M.tau2);
-  for(let k=0;k<12;k++){S2[k]+=sb*(c[k]-S2[k]);B2[k]+=sb*(b[k]-B2[k])}
-  const d=score(norm(S),B),d2=score(norm(S2),B2),best=Math.max(...d),best2=Math.max(...d2),floor=songMode?.5:.6;
-  if(best<floor)return;
-  const last=seq[seq.length-1],held=last?now-last.t0:0;
-  const due=next&&next.dur?Math.min(1,Math.max(0,held/next.dur-.6)/.4):0; // close to when this chord usually changes?
-  // Where a change is likely to go: the learned progression, then chords already heard in this song, then anything.
-  const nT=T.length,heardT=Object.values(heard).reduce((a,x)=>a+x,0),wk=.5*heardT/(heardT+4);
-  const prior=T.map(t=>{const h=heardT?(heard[t.fam]||0)/heardT/3:1/nT,any=wk*h+(1-wk)/nT;return next?.6*((next.P[t.fam]||0)/3+next.rest*any)+.4*any:any});
-  const t=track(quick,d,best,M.beta,Math.min(.5,M.haz*dt*(1+3*due)),prior,dt);
-  const st=track(steady,d2,best2,M.beta2,Math.min(.5,M.haz2*dt),prior,dt);
-  if(best2>=floor&&steady.fp>.6){noteChord(st,now,dt);heard[st.fam]=(heard[st.fam]||0)+dt;tally[st.fam]=heard[st.fam]}
-  const was=cur;
-  if(t!==cur){
-    if(!cur||(t.fam===cur.fam?quick.p[quick.i]>.8:quick.fp>.55)){
-      if(pend!==t.fam){pend=t.fam;pendT=0}else pendT+=dt;
-      const expected=!cur||t.fam===cur.fam||heard[t.fam]>.6||st.fam===t.fam||(next&&next.P[t.fam]>.2);
-      if(expected||pendT>=TUNE.newHold)cur=t;
-    }
-  }else pend=null;
-  const ctxKey=(cur?cur.fam:'')+seq.length+(last?last.f:'');
-  if(cur!==was||ctxKey!==ctxWas){ctxWas=ctxKey;next=predict();if(cur!==was)show(cur);drawSong()}
-  $('name').classList.toggle('guess',!!cur&&st.fam!==cur.fam);
-  showConf(d);showNext(now);
-}
-function drawBars(){
-  const mx=Math.max(...S,1e-9),iv=cur?cur.q.iv.map(i=>(i+cur.r)%12):[];
+  const mx=Math.max(...S,1e-9);
+  const scs=score(norm(S),B),best=scs[0];
+  const iv=cur?cur.q.iv.map(i=>(i+cur.r)%12):[];
   bars.forEach((el,k)=>{el.firstChild.style.height=(S[k]/mx*100*(mx>.05?1:mx*20))+'%';el.classList.toggle('in',iv.includes(k))});
+  if(quiet>12){if(cur!==null||cand){cur=null;cand=null;show(null)}return}
+  if(quiet)return;
+  if(best.d<floor)return;
+  if(cur){const nm=PC[cur.r]+(/^m(?!aj)/.test(cur.q.s)?'m':'');tally[nm]=(tally[nm]||0)+1}
+  if(cur&&best.t.name===cur.name){candN=0;showConf(best,scs);return}
+  if(cand&&cand.name===best.t.name)candN++;else{cand=best.t;candN=1}
+  if(candN>=need){cur=best.t;candN=0;show(cur,best,scs);hist.push(cur.name);if(hist.length>40)hist.shift();drawHist()}
 }
-let keyWas='';
 function showKey(){
   $('key').textContent=key?PC[key.t]+(key.mi?' minor':' major'):(Kw>0?'listening…':'—');
   const ct=Math.round(tune*100);
   $('tune').textContent=Kw>.05&&Math.abs(ct)>=5?`· tuned ${ct>0?'+':'−'}${Math.abs(ct)} cents`:'';
-  if(cur)$('sub').textContent=subText(cur);const kn=key?key.t+'/'+key.mi:'';if(kn!==keyWas){keyWas=kn;drawSong()}
+  if(cur)$('sub').textContent=subText(cur);
 }
-function roman(t){
-  let r=ROMAN[(t.r-key.t+12)%12];if(/^m(?!aj)|dim/.test(t.q.s))r=r.toLowerCase();
-  return r+(t.q.s==='dim'?'°':t.q.s==='7'?'7':'');
+function subText(t){
+  let s=PC[t.r]+' '+t.q.full;
+  if(key){let r=ROMAN[(t.r-key.t+12)%12];if(/^m(?!aj)|dim/.test(t.q.s))r=r.toLowerCase();if(t.q.s==='dim')r+='°';if(t.q.s==='7')r+='7';
+    s+=` · ${r} in ${PC[key.t]} ${key.mi?'minor':'major'}`}
+  return s;
 }
-const subText=t=>PC[t.r]+' '+t.q.full+(key?` · ${roman(t)} in ${PC[key.t]} ${key.mi?'minor':'major'}`:'');
-function showConf(d){
-  const o=d.map((x,i)=>[x,T[i]]).sort((a,b)=>b[0]-a[0]);
-  $('conf').firstChild.style.width=Math.min(100,Math.max(0,(o[0][0]-.55)/.4*100))+'%';
-  $('alts').innerHTML='Or maybe: '+o.filter(x=>x[1]!==cur).slice(0,3).map(x=>`<b>${x[1].name}</b>`).join(' · ');
+function showConf(best,sc){
+  $('conf').firstChild.style.width=Math.min(100,Math.max(0,(best.d-.55)/.4*100))+'%';
+  $('alts').innerHTML=sc.length>2?'Or maybe: '+sc.slice(1,4).map(x=>`<b>${x.t.name}</b>`).join(' · '):'';
 }
-const label=t=>PC[t.r]+(t.q.s?`<small>${t.q.s}</small>`:'');
-function show(t){
-  $('name').innerHTML=t?label(t):'—';
-  $('sub').textContent=t?subText(t):mode?'Listening…':'Waiting for sound';
-  $('tones').innerHTML=t?t.q.iv.map(i=>`<span>${PC[(t.r+i)%12]}</span>`).join(''):'';
-  $('diag').innerHTML=t?diagram(t.r,t.q.s):'';
-  if(!t){$('alts').innerHTML='';$('conf').firstChild.style.width=0;$('name').classList.remove('guess')}
+function show(t,best,sc){
+  if(!t){$('name').textContent='—';$('sub').textContent=mode?'Listening…':'Waiting for sound';$('tones').innerHTML='';$('alts').innerHTML='';$('conf').firstChild.style.width=0;drawDiagram(null);return}
+  $('name').innerHTML=PC[t.r]+(t.q.s?`<small>${t.q.s}</small>`:'');
+  $('sub').textContent=subText(t);
+  $('tones').innerHTML=t.q.iv.map(i=>`<span>${PC[(t.r+i)%12]}</span>`).join('');
+  showConf(best,sc);drawDiagram(t.r,t.q.s);
 }
-// The progression works in families (G, G7…); show the version this song mostly uses.
-let songChords=[];
-const famChord=f=>{const e=songChords.find(e=>e.f===f);return byName[e?e.name:f==='sus'?'':f]||T.find(t=>t.fam===f)};
-let nextShown='';
-function drawSong(){
-  songChords=palette();
-  const likely=next&&next.p>=.4?next.f:null,cf=cur&&cur.fam;
-  $('song').innerHTML=songChords.length?songChords.map(e=>{const t=byName[e.name];
-    return `<li class="${e.f===cf?'now':e.f===likely?'next':''}"><b>${label(t)}</b>${diagram(t.r,t.q.s,true)}<span>${key?roman(t):''}</span></li>`}).join('')
-    :'<li class="empty">Every chord the song uses will collect here with its fingering.</li>';
-  const played=seq.filter(x=>x&&x.dur>=MINSEG).slice(-40);
-  $('hist').innerHTML=played.length?played.map(x=>`<span>${x.name}</span>`).join(''):'<em>Nothing yet</em>';
-  // Up next
-  const id=likely?likely+(next.alt||'')+(next.p>=.75):'';
-  if(id!==nextShown||!likely){
-    nextShown=id;const t=likely&&famChord(likely),alt=likely&&next.alt&&famChord(next.alt);
-    $('nextName').innerHTML=t?label(t):'…';
-    $('nextWhy').innerHTML=t?(next.p>=.75?'Very likely':'Probably')+(alt?`, or <b>${alt.name}</b>`:''):seq.length>3?'No clear pattern yet':'Learning the progression';
-    $('nextDiag').innerHTML=t?diagram(t.r,t.q.s,true):'';
-  }
-}
-function showNext(now){
-  const l=seq[seq.length-1],on=next&&next.p>=.4&&next.dur&&l&&cur&&l.f===cur.fam,p=on?Math.min(1,(now-l.t0)/next.dur):0;
-  $('due').firstChild.style.width=p*100+'%';$('nextCard').classList.toggle('soon',p>.7);
+function drawHist(){
+  $('hist').innerHTML=hist.length?hist.map(h=>`<span>${h}</span>`).join(''):'<span class="note" style="border:0;background:none;color:var(--mute);padding:0">Nothing yet</span>';
 }
 let last=0;
-function loop(t){requestAnimationFrame(loop);if(t-last<28)return;last=t;if(mode)tick(t/1000)}
-drawSong();
+function loop(t){requestAnimationFrame(loop);if(t-last<45)return;last=t;tick()}
 try{if(localStorage.getItem('chordMode')==='song')setMode(true)}catch(e){}
-window.__chordTest={T,voicing,PC,OPENMIDI,Q,TUNE,next:()=>next&&next.p>=.4?next.f:null,palette:()=>palette().map(e=>e.name)};
+window.__chordTest={T,voicing,PC,OPENMIDI,Q};
 }
 </script>
 </body>
