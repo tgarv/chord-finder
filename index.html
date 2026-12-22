@@ -86,7 +86,7 @@ input[type=range]{width:180px;accent-color:var(--acc)}
     <div id="conf"><i></i></div>
     <div id="alts"></div>
   </div>
-  <svg id="diag" viewBox="0 0 220 260" role="img" aria-label="Guitar chord diagram"></svg>
+  <svg id="diag" viewBox="0 0 240 260" role="img" aria-label="Guitar chord diagram"></svg>
 </div></section>
 
 <main><div class="wrap">
@@ -203,7 +203,7 @@ function drawDiagram(r,s){
   const x0=30,y0=46,w=160,h=180,sg=w/5,fg=h/5;
   let o='';
   if(start===1)o+=`<rect x="${x0-2}" y="${y0-7}" width="${w+4}" height="7" rx="2" fill="#f6ece6"/>`;
-  else o+=`<text x="${x0+w+10}" y="${y0+fg/2+6}" fill="#f6ece6" font-size="17" font-weight="600">${start}fr</text>`;
+  else o+=`<text x="${x0+w+14}" y="${y0+fg/2+6}" fill="#f6ece6" font-size="17" font-weight="600">${start}fr</text>`;
   for(let i=0;i<=5;i++)o+=`<line x1="${x0}" x2="${x0+w}" y1="${y0+i*fg}" y2="${y0+i*fg}" stroke="#d9c9bd" stroke-width="2"/>`;
   for(let i=0;i<6;i++)o+=`<line x1="${x0+i*sg}" x2="${x0+i*sg}" y1="${y0}" y2="${y0+h}" stroke="#f6ece6" stroke-width="${2.6-i*.3}"/>`;
   if(v.barre){
